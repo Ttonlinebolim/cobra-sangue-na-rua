@@ -209,7 +209,7 @@ class Game {
   }
   lookDelta(dx, dy) {
     if (this.aimDown) return;
-    this.camYawTarget -= dx * 0.0042;
+    this.camYawTarget += dx * 0.0042;
     this.camPitchTarget = Math.max(-0.06, Math.min(0.72, this.camPitchTarget + dy * 0.0032));
   }
   toggleMenu() {
