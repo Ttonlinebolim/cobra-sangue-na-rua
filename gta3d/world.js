@@ -56,17 +56,38 @@ export function buildCity(scene, quality = 'alto') {
   const group = new THREE.Group();
   scene.add(group);
 
-  // Ground asphalt
-  const roadTex = makeRoadTexture();
-  roadTex.repeat.set(WORLD / 12, WORLD / 12);
+  // Ground base (fallback under model)
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(WORLD + 60, WORLD + 60),
-    new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.86, metalness: 0.04 })
+    new THREE.PlaneGeometry(WORLD + 120, WORLD + 120),
+    new THREE.MeshStandardMaterial({ color: 0x2a2f35, roughness: 0.95, metalness: 0.02 })
   );
   ground.rotation.x = -Math.PI / 2;
-  ground.position.set(WORLD / 2, 0, WORLD / 2);
+  ground.position.set(WORLD / 2, -0.02, WORLD / 2);
   ground.receiveShadow = true;
   group.add(ground);
+
+  // Colisões estáticas da cidade NYC (baked do GLB)
+  const NYC = [{"name":"quadra_0_0","x":-0.2,"z":-16.2,"w":58.4,"d":43.4,"h":48.93},{"name":"quadra_0_1","x":-0.2,"z":44.8,"w":58.4,"d":43.4,"h":39.32},{"name":"quadra_0_2","x":-0.2,"z":105.8,"w":58.4,"d":43.4,"h":39.83},{"name":"quadra_0_3","x":-0.2,"z":166.8,"w":58.4,"d":43.4,"h":39.61},{"name":"quadra_0_4","x":-0.2,"z":227.8,"w":58.4,"d":43.4,"h":41.56},{"name":"quadra_0_5","x":-0.2,"z":288.8,"w":58.4,"d":43.4,"h":42.82},{"name":"quadra_0_6","x":-0.2,"z":349.8,"w":58.4,"d":43.4,"h":47.56},{"name":"quadra_0_7","x":-0.2,"z":410.8,"w":58.4,"d":43.4,"h":36.19},{"name":"quadra_1_0","x":75.8,"z":-16.2,"w":58.4,"d":43.4,"h":36.07},{"name":"quadra_1_1","x":75.8,"z":44.8,"w":58.4,"d":43.4,"h":199.58},{"name":"quadra_1_2","x":75.8,"z":105.8,"w":58.4,"d":43.4,"h":195.11},{"name":"quadra_1_3","x":75.8,"z":166.8,"w":58.4,"d":43.4,"h":175.61},{"name":"quadra_1_4","x":75.8,"z":227.8,"w":58.4,"d":43.4,"h":50.31},{"name":"quadra_1_5","x":75.8,"z":288.8,"w":58.4,"d":43.4,"h":52.74},{"name":"quadra_1_6","x":75.8,"z":349.8,"w":58.4,"d":43.4,"h":53.47},{"name":"quadra_1_7","x":75.8,"z":410.8,"w":58.4,"d":43.4,"h":49.34},{"name":"quadra_2_0","x":151.8,"z":-16.2,"w":58.4,"d":43.4,"h":37.27},{"name":"quadra_2_1","x":151.8,"z":44.8,"w":58.4,"d":43.4,"h":152.22},{"name":"quadra_2_2","x":151.8,"z":105.8,"w":58.4,"d":43.4,"h":162.58},{"name":"quadra_2_3","x":151.8,"z":166.8,"w":58.4,"d":43.4,"h":168.84},{"name":"quadra_2_4","x":151.8,"z":227.8,"w":58.4,"d":43.4,"h":42.41},{"name":"quadra_2_5","x":151.8,"z":288.8,"w":58.4,"d":43.4,"h":6.5},{"name":"quadra_2_6","x":151.8,"z":349.8,"w":58.4,"d":43.4,"h":6.5},{"name":"quadra_2_7","x":151.8,"z":410.8,"w":58.4,"d":43.4,"h":42.55},{"name":"quadra_3_0","x":227.8,"z":-16.2,"w":58.4,"d":43.4,"h":51.53},{"name":"quadra_3_1","x":227.8,"z":44.8,"w":58.4,"d":43.4,"h":199.7},{"name":"quadra_3_2","x":227.8,"z":105.8,"w":58.4,"d":43.4,"h":197.1},{"name":"quadra_3_3","x":227.8,"z":166.8,"w":58.4,"d":43.4,"h":200.38},{"name":"quadra_3_4","x":227.8,"z":227.8,"w":58.4,"d":43.4,"h":50.7},{"name":"quadra_3_5","x":227.8,"z":288.8,"w":58.4,"d":43.4,"h":6.5},{"name":"quadra_3_6","x":227.8,"z":349.8,"w":58.4,"d":43.4,"h":6.5},{"name":"quadra_3_7","x":227.8,"z":410.8,"w":58.4,"d":43.4,"h":45.08},{"name":"quadra_4_0","x":303.8,"z":-16.2,"w":58.4,"d":43.4,"h":46.99},{"name":"quadra_4_1","x":303.8,"z":44.8,"w":58.4,"d":43.4,"h":148.19},{"name":"quadra_4_2","x":303.8,"z":105.8,"w":58.4,"d":43.4,"h":176.39},{"name":"quadra_4_3","x":303.8,"z":166.8,"w":58.4,"d":43.4,"h":147.42},{"name":"quadra_4_4","x":303.8,"z":227.8,"w":58.4,"d":43.4,"h":42.3},{"name":"quadra_4_5","x":303.8,"z":288.8,"w":58.4,"d":43.4,"h":44.54},{"name":"quadra_4_6","x":303.8,"z":349.8,"w":58.4,"d":43.4,"h":53.3},{"name":"quadra_4_7","x":303.8,"z":410.8,"w":58.4,"d":43.4,"h":50.59},{"name":"quadra_5_0","x":379.8,"z":-16.2,"w":58.4,"d":43.4,"h":47.59},{"name":"quadra_5_1","x":379.8,"z":44.8,"w":58.4,"d":43.4,"h":47.06},{"name":"quadra_5_2","x":379.8,"z":105.8,"w":58.4,"d":43.4,"h":48.82},{"name":"quadra_5_3","x":379.8,"z":166.8,"w":58.4,"d":43.4,"h":52.7},{"name":"quadra_5_4","x":379.8,"z":227.8,"w":58.4,"d":43.4,"h":41.77},{"name":"quadra_5_5","x":379.8,"z":288.8,"w":58.4,"d":43.4,"h":48.14},{"name":"quadra_5_6","x":379.8,"z":349.8,"w":58.4,"d":43.4,"h":47.85},{"name":"quadra_5_7","x":379.8,"z":410.8,"w":58.4,"d":43.4,"h":50.98}];
+  for (const b of NYC) CITY.buildings.push({ x:b.x, z:b.z, w:b.w, d:b.d, h:b.h, style:'nyc', topH:b.h });
+
+  // Load NYC GLB model (visual)
+  const modelUrl = './assets/cidade_ny.glb';
+  import('./vendor/GLTFLoader.js').then(mod => {
+    const loader = new mod.GLTFLoader();
+    loader.load(modelUrl, (gltf) => {
+      const root = gltf.scene;
+      root.position.set(WORLD / 2, 0, WORLD / 2);
+      root.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.receiveShadow = true;
+          obj.castShadow = obj.name && obj.name.startsWith('quadra_');
+          if (obj.material) { obj.material.roughness = Math.min(0.95, obj.material.roughness ?? 0.8); obj.material.metalness = Math.min(0.2, obj.material.metalness ?? 0.05); }
+        }
+      });
+      group.add(root);
+      console.log('[city] GLB NYC carregado');
+    }, undefined, (err)=>{ console.warn('[city] GLB load failed', err); });
+  }).catch(err=>console.warn('[city] GLTFLoader import failed', err));
 
   const facadeStyles = ['glass', 'brick', 'deco', 'warehouse', 'club'];
   const facadeTex = {};
@@ -429,10 +450,6 @@ export function buildCity(scene, quality = 'alto') {
       }
     }
   }
-  if (grassParts.length) group.add(new THREE.Mesh(mergeGeos(grassParts), new THREE.MeshStandardMaterial({ color: 0x2e5436, roughness: 0.95 })));
-  if (fountainParts.length) group.add(new THREE.Mesh(mergeGeos(fountainParts), new THREE.MeshStandardMaterial({ color: 0xa8a69c, roughness: 0.7 })));
-  for (const c of containerParts) group.add(new THREE.Mesh(c.g, new THREE.MeshStandardMaterial({ color: c.col, roughness: 0.7, metalness: 0.35 })));
-
   // Sky dome
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(WORLD * 1.6, 24, 16),
