@@ -1,32 +1,49 @@
 import * as THREE from 'three';
 
+export const faceYaw = angle => Math.PI / 2 - angle;
+
 export function mergeGeos(parts) {
   let total = 0;
+  let hasCol = false;
   const list = parts.map(p => {
-    const geo = p && p.geo ? p.geo : p;
+    const geo = p && (p.geo || p.g) ? (p.geo || p.g) : p;
     const matrix = p && p.matrix;
+    const col = p && p.col;
+    if (col !== undefined) hasCol = true;
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     if (matrix) g.applyMatrix4(matrix);
     g.computeVertexNormals();
     total += g.attributes.position.count;
-    return g;
+    return { g, col };
   });
   const pos = new Float32Array(total * 3);
   const nor = new Float32Array(total * 3);
   const uv = new Float32Array(total * 2);
+  const colArr = hasCol ? new Float32Array(total * 3) : null;
+  const cTmp = new THREE.Color();
   let o3 = 0, o2 = 0;
-  for (const g of list) {
+  for (const { g, col } of list) {
+    const n = g.attributes.position.count;
     pos.set(g.attributes.position.array, o3);
     nor.set(g.attributes.normal.array, o3);
     if (g.attributes.uv) uv.set(g.attributes.uv.array, o2);
-    o3 += g.attributes.position.count * 3;
-    o2 += g.attributes.position.count * 2;
+    if (colArr) {
+      cTmp.setHex(col === undefined ? 0xffffff : col);
+      for (let i = 0; i < n; i++) {
+        colArr[o3 + i * 3] = cTmp.r;
+        colArr[o3 + i * 3 + 1] = cTmp.g;
+        colArr[o3 + i * 3 + 2] = cTmp.b;
+      }
+    }
+    o3 += n * 3;
+    o2 += n * 2;
     g.dispose();
   }
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  if (colArr) out.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
   return out;
 }
 
@@ -246,12 +263,6 @@ export function buildHumanoid(lookKey = 'civ', detailed = true) {
     const lapelR = new THREE.Mesh(box(0.09, 0.42, 0.02, 0.11, 0.36, 0.135), jacket);
     lapelL.rotation.z = -0.16; lapelR.rotation.z = 0.16;
     body.add(lapelL, lapelR);
-    if (L.chain) {
-      const ch = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.012, 6, 12, Math.PI), accent);
-      ch.position.set(0, 0.55, 0.14);
-      ch.rotation.x = Math.PI / 2;
-      body.add(ch);
-    }
     if (L.badge) {
       const bd = new THREE.Mesh(box(0.07, 0.07, 0.015, -0.14, 0.48, 0.14), accent);
       body.add(bd);
@@ -350,21 +361,104 @@ export function buildHumanoid(lookKey = 'civ', detailed = true) {
   shinL.add(footL); shinR.add(footR);
   body.add(legL, legR);
 
-  root.userData = { body, head, armL, armR, foreL, foreR, legL, legR, weaponMount: handR };
+  if (detailed) {
+    const eyeWhite = mat(0xf3efe8, 0.35);
+    const iris = mat(0x25201c, 0.25);
+    const lips = mat(0xa36257, 0.75);
+    const shade = mat(0x121418, 0.18, 0.55);
+    const stubble = new THREE.MeshStandardMaterial({ color: 0x2a211d, roughness: 0.9, transparent: true, opacity: 0.24, depthWrite: false });
+
+    head.add(new THREE.Mesh(box(0.125, 0.08, 0.11, 0, -0.088, 0.048), skin));
+    for (const sx of [-1, 1]) {
+      head.add(new THREE.Mesh(sph(0.03, sx * 0.14, -0.008, -0.012), skin));
+      const ew = new THREE.Mesh(sph(0.021, sx * 0.052, 0.022, 0.126), eyeWhite);
+      ew.scale.set(1, 0.72, 0.55);
+      head.add(ew);
+      head.add(new THREE.Mesh(sph(0.011, sx * 0.052, 0.022, 0.139), iris));
+      head.add(new THREE.Mesh(sph(0.004, sx * 0.048, 0.027, 0.144), eyeWhite));
+      const brow = new THREE.Mesh(box(0.052, 0.012, 0.018, sx * 0.052, 0.052, 0.132), hair);
+      brow.rotation.z = sx * 0.08;
+      head.add(brow);
+    }
+    head.add(new THREE.Mesh(box(0.026, 0.055, 0.032, 0, -0.005, 0.143), skin));
+    head.add(new THREE.Mesh(sph(0.017, 0, -0.034, 0.158), skin));
+    head.add(new THREE.Mesh(box(0.06, 0.013, 0.014, 0, -0.074, 0.132), lips));
+    if (lookKey === 'player' || lookKey === 'marco') {
+      const st = new THREE.Mesh(new THREE.SphereGeometry(0.142, 10, 8, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45), stubble);
+      st.position.set(0, -0.022, 0.012);
+      st.scale.set(0.99, 0.92, 0.99);
+      head.add(st);
+    }
+    if (L.shades) {
+      for (const sx of [-1, 1]) {
+        const lens = new THREE.Mesh(box(0.088, 0.052, 0.018, sx * 0.06, 0.024, 0.142), shade);
+        lens.rotation.z = -sx * 0.06;
+        head.add(lens);
+      }
+      head.add(new THREE.Mesh(box(0.045, 0.012, 0.016, 0, 0.03, 0.144), shade));
+      head.add(new THREE.Mesh(box(0.28, 0.009, 0.012, 0, 0.047, 0.132), dark));
+    }
+    if (L.style === 'buzz') {
+      const top = new THREE.Mesh(new THREE.SphereGeometry(0.152, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.46), hair);
+      top.position.y = 0.028;
+      top.scale.set(1, 0.92, 1);
+      head.add(top);
+      for (const sx of [-1, 1]) {
+        head.add(new THREE.Mesh(box(0.018, 0.11, 0.14, sx * 0.145, 0.045, -0.01), mat(L.hair, 0.9)));
+      }
+    }
+
+    for (const sx of [-1, 1]) {
+      const sh = new THREE.Mesh(sph(0.115, sx * 0.225, 0.53, 0), jacket);
+      sh.scale.set(1.05, 0.78, 0.95);
+      sh.castShadow = true;
+      body.add(sh);
+      const lap = new THREE.Mesh(box(0.075, 0.26, 0.03, sx * 0.085, 0.55, 0.132), jacket);
+      lap.rotation.z = -sx * 0.28;
+      body.add(lap);
+      const pocket = new THREE.Mesh(box(0.095, 0.085, 0.02, sx * 0.135, 0.4, 0.138), mat(L.jacket, 0.75));
+      body.add(pocket, new THREE.Mesh(box(0.1, 0.018, 0.024, sx * 0.135, 0.445, 0.14), accent));
+    }
+    body.add(new THREE.Mesh(box(0.015, 0.52, 0.014, 0, 0.32, 0.142), accent));
+    if (L.chain) {
+      const ch = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.012, 6, 12, Math.PI), accent);
+      ch.position.set(0, 0.56, 0.142);
+      ch.rotation.x = Math.PI / 2;
+      body.add(ch, new THREE.Mesh(sph(0.022, 0, 0.47, 0.158), accent));
+    }
+    body.add(new THREE.Mesh(box(0.38, 0.065, 0.265, 0, -0.075, 0), dark));
+    body.add(new THREE.Mesh(box(0.075, 0.055, 0.022, 0, -0.075, 0.14), accent));
+    for (const f of [foreL, foreR]) {
+      f.add(new THREE.Mesh(box(0.115, 0.045, 0.115, 0, -0.225, 0), dark));
+    }
+    for (const s of [shinL, shinR]) {
+      s.add(new THREE.Mesh(box(0.16, 0.028, 0.27, 0, -0.46, 0.045), mat(0x0e0f11, 0.85)));
+    }
+  }
+
+  root.userData = { body, head, armL, armR, foreL, foreR, legL, legR, shinL, shinR, weaponMount: handR };
   return root;
 }
 
-export function animateHumanoid(root, walkPhase, moveAmt, aimAmt, recoil = 0) {
+export function animateHumanoid(root, walkPhase, moveAmt, aimAmt, recoil = 0, idleTime = 0) {
   const u = root.userData;
   const s = Math.sin(walkPhase) * moveAmt;
-  u.legL.rotation.x = s * 0.62;
-  u.legR.rotation.x = -s * 0.62;
-  u.armL.rotation.x = -s * 0.45 - aimAmt * 0.55;
-  u.armR.rotation.x = aimAmt ? -Math.PI / 2 + recoil : s * 0.45;
-  if (u.foreL) u.foreL.rotation.x = -0.15;
-  if (u.foreR) u.foreR.rotation.x = aimAmt ? 0.12 : -0.15;
-  u.body.position.y = 0.92 + Math.abs(Math.cos(walkPhase)) * 0.025 * moveAmt;
-  u.body.rotation.z = s * 0.03;
+  const c = Math.cos(walkPhase) * moveAmt;
+  const breath = Math.sin(idleTime * 2.1) * 0.012 * (1 - moveAmt);
+  u.legL.rotation.x = s * 0.55;
+  u.legR.rotation.x = -s * 0.55;
+  if (u.shinL) u.shinL.rotation.x = Math.max(0, -s) * 0.55 + 0.04;
+  if (u.shinR) u.shinR.rotation.x = Math.max(0, s) * 0.55 + 0.04;
+  u.armL.rotation.x = -s * 0.42 - aimAmt * (Math.PI / 2 * 0.78);
+  u.armR.rotation.x = aimAmt ? -Math.PI / 2 + recoil : s * 0.42;
+  u.armL.rotation.z = -0.06 - aimAmt * 0.14;
+  u.armR.rotation.z = 0.06 + aimAmt * 0.14;
+  if (u.foreL) u.foreL.rotation.x = -0.22 - aimAmt * 0.25;
+  if (u.foreR) u.foreR.rotation.x = aimAmt ? 0.06 : -0.22;
+  u.body.position.y = 0.92 + Math.abs(c) * 0.022 * moveAmt + breath;
+  u.body.rotation.z = s * 0.025;
+  u.body.rotation.x = moveAmt * 0.05 + aimAmt * 0.02;
+  if (u.head) u.head.rotation.y = -s * 0.04;
 }
 
 export function buildLightHumanoid(lookKey = 'lobo') {

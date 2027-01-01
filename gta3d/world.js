@@ -75,29 +75,123 @@ export function buildCity(scene, quality = 'alto') {
   for (const st of facadeStyles) styleParts[st] = [];
   const roofParts = [];
   const trimParts = [];
+  const corniceParts = [];
+  const pilasterParts = [];
+  const podiumParts = [];
+  const awningParts = [];
+  const accentParts = [];
   const signMeshes = [];
 
+  const TINTS = {
+    glass: [0xffffff, 0xdce9f5, 0xc6dbea, 0xeaf2f8, 0xbfd3e4, 0xd3e2ee, 0xcfe0d8],
+    brick: [0xffffff, 0xf0d6c2, 0xe2bea8, 0xe8d3be, 0xd4ac96, 0xf2dfcd, 0xd9c0b0],
+    deco: [0xffffff, 0xf1e4cc, 0xe3d8bf, 0xf6e9d4, 0xd6ceb8, 0xeae0cd],
+    warehouse: [0xffffff, 0xded9cd, 0xcfc8ba, 0xe7e0d1, 0xc9c3b5],
+    club: [0xffffff, 0xe7cfe0, 0xd5bcd9, 0xefd8e9, 0xcbb8d8]
+  };
+  const TRIM_COLORS = [0x9a9284, 0xb3aa99, 0x7a828c, 0xc4b9a4, 0x6f7480, 0xa89882];
+  const AWNING_COLORS = [0x9e2b2b, 0x1f5a7a, 0x2c6b46, 0xb27a24, 0x6c3272, 0x364150];
+
   function addBuilding(x, z, w, d, h, style, opts = {}) {
-    const b = { x, z, w, d, h, style, neon: opts.neon || null, helipad: !!opts.helipad };
+    const seed = (Math.floor(x * 73 + z * 151 + w * 37 + d * 91 + h * 17) ^ (style.length * 9973)) >>> 0 || 1;
+    const r = rndSeed(seed);
+    const b = { x, z, w, d, h, style, neon: opts.neon || null, helipad: !!opts.helipad, seed };
     CITY.buildings.push(b);
-    const g = box(w, h, d, x + w / 2, h / 2, z + d / 2);
-    scaleBoxUV(g, w, h, d);
-    styleParts[style].push(g);
-    roofParts.push(box(w + 0.25, 0.3, d + 0.25, x + w / 2, h + 0.15, z + d / 2));
-    trimParts.push(box(w + 0.35, 0.35, d + 0.35, x + w / 2, h - 0.25, z + d / 2));
-    trimParts.push(box(w + 0.3, 0.5, d + 0.3, x + w / 2, 0.28, z + d / 2));
-    if (opts.waterTower) {
-      CITY.props.push({ type: 'waterTower', x: x + w * 0.72, y: h, z: z + d * 0.3 });
+    const cx = x + w / 2, cz = z + d / 2;
+    const pal = TINTS[style] || TINTS.brick;
+    const tint = pal[Math.floor(r() * pal.length)];
+    const trimCol = TRIM_COLORS[Math.floor(r() * TRIM_COLORS.length)];
+    const bodyH = h;
+
+    const g = box(w, bodyH, d, cx, bodyH / 2, cz);
+    scaleBoxUV(g, w, bodyH, d);
+    const uv = g.attributes.uv;
+    const du = r() * 0.9, dv = r() * 0.9;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) + du, uv.getY(i) + dv);
+    styleParts[style].push({ geo: g, col: tint });
+    roofParts.push(box(w + 0.25, 0.3, d + 0.25, cx, bodyH + 0.15, cz));
+    corniceParts.push({ geo: box(w + 0.45, 0.42, d + 0.45, cx, bodyH - 0.2, cz), col: trimCol });
+    corniceParts.push({ geo: box(w + 0.35, 0.55, d + 0.35, cx, 0.28, cz), col: trimCol });
+
+    const floors = Math.max(1, Math.floor(bodyH / (style === 'warehouse' ? 6 : 4.6)));
+    const bandStep = Math.floor(1 + r() * 2);
+    for (let f = bandStep; f < floors; f += bandStep) {
+      const y = f * (bodyH / floors);
+      corniceParts.push({ geo: box(w + 0.22, 0.16, d + 0.22, cx, y, cz), col: trimCol });
     }
+
+    const pilCount = 2 + Math.floor(r() * 4);
+    for (let i = 0; i < pilCount; i++) {
+      const tx = x + (i + 0.5) * (w / pilCount);
+      const pz = z - 0.08;
+      pilasterParts.push({ geo: box(0.26, bodyH * (0.6 + r() * 0.4), 0.18, tx, bodyH * 0.45, pz), col: trimCol });
+      pilasterParts.push({ geo: box(0.26, bodyH * (0.6 + r() * 0.4), 0.18, tx, bodyH * 0.45, z + d + 0.08), col: trimCol });
+    }
+
+    if (style !== 'warehouse' && r() < 0.72) {
+      const ph = 3.0 + r() * 1.6;
+      const pCol = [0x3a3d42, 0x4a3e38, 0x35424a, 0x46413a][Math.floor(r() * 4)];
+      podiumParts.push({ geo: box(w + 0.4, ph, d + 0.4, cx, ph / 2, cz), col: pCol });
+      podiumParts.push({ geo: box(w + 0.5, 0.22, d + 0.5, cx, ph, cz), col: trimCol });
+      const doorW = Math.min(2.4, w * 0.22);
+      podiumParts.push({ geo: box(doorW, 2.3, 0.16, cx + (r() - 0.5) * w * 0.4, 1.15, z - 0.22), col: 0x14191f });
+      if (r() < 0.65) {
+        const aw = Math.min(w * 0.72, 8);
+        awningParts.push({ geo: box(aw, 0.12, 1.4, cx, ph - 0.35, z - 0.7), col: AWNING_COLORS[Math.floor(r() * AWNING_COLORS.length)] });
+      }
+    }
+
+    if (bodyH > 26 && r() < 0.62) {
+      const tw = w * (0.58 + r() * 0.22), td = d * (0.58 + r() * 0.22);
+      const th = bodyH * (0.12 + r() * 0.2);
+      const tx = x + r() * (w - tw), tz = z + r() * (d - td);
+      const upper = box(tw, th, td, tx + tw / 2, bodyH + th / 2, tz + td / 2);
+      scaleBoxUV(upper, tw, th, td);
+      styleParts[style].push({ geo: upper, col: tint });
+      roofParts.push(box(tw + 0.2, 0.25, td + 0.2, tx + tw / 2, bodyH + th + 0.12, tz + td / 2));
+      corniceParts.push({ geo: box(tw + 0.35, 0.3, td + 0.35, tx + tw / 2, bodyH + th - 0.15, tz + td / 2), col: trimCol });
+      b.topH = bodyH + th;
+    } else b.topH = bodyH;
+
+    if (r() < 0.45 && bodyH > 10 && style !== 'warehouse') {
+      const nb = 1 + Math.floor(r() * 3);
+      for (let i = 0; i < nb; i++) {
+        const by = 4 + (i + 0.5) * (bodyH - 6) / nb;
+        accentParts.push({ geo: box(w * 0.85, 0.12, 0.95, cx, by, z - 0.48), col: trimCol });
+        accentParts.push({ geo: box(w * 0.85, 0.45, 0.08, cx, by + 0.28, z - 0.92), col: 0x2b3036 });
+      }
+    }
+
+    const crown = Math.floor(r() * 5);
+    const topH = b.topH;
+    if (crown === 0 && topH > 18) {
+      const ph = 1.2 + r() * 1.4;
+      accentParts.push({ geo: box(w + 0.3, ph, 0.28, cx, topH + ph / 2, z - 0.1), col: trimCol });
+      accentParts.push({ geo: box(w + 0.3, ph, 0.28, cx, topH + ph / 2, z + d + 0.1), col: trimCol });
+      accentParts.push({ geo: box(0.28, ph, d + 0.3, x - 0.1, topH + ph / 2, cz), col: trimCol });
+      accentParts.push({ geo: box(0.28, ph, d + 0.3, x + w + 0.1, topH + ph / 2, cz), col: trimCol });
+    } else if (crown === 1 && topH > 30) {
+      const sh = 2 + r() * 4;
+      accentParts.push({ geo: cyl(0.1, 0.18, sh, 8, cx, topH + sh / 2, cz), col: 0x5a6068 });
+      accentParts.push({ geo: sph(0.22, cx, topH + sh, cz), col: 0xff3b3b });
+    } else if (crown === 2 && topH > 22) {
+      const sw = w * 0.55, sd = d * 0.55, sh = 2.5 + r() * 3;
+      accentParts.push({ geo: box(sw, sh, sd, cx, topH + sh / 2, cz), col: trimCol });
+      corniceParts.push({ geo: box(sw + 0.3, 0.25, sd + 0.3, cx, topH + sh, cz), col: trimCol });
+    } else if (crown === 3 && style === 'deco') {
+      const st = 2 + r() * 3;
+      accentParts.push({ geo: box(w * 0.5, st, d * 0.5, cx, topH + st / 2, cz), col: trimCol });
+      accentParts.push({ geo: cyl(0.08, 0.14, st * 1.5, 8, cx, topH + st + st * 0.75, cz), col: 0x9aa0a8 });
+    }
+
+    if (opts.waterTower) CITY.props.push({ type: 'waterTower', x: x + w * (0.65 + r() * 0.2), y: topH, z: z + d * (0.2 + r() * 0.2) });
     if (opts.ac) {
-      for (let i = 0; i < 2; i++) CITY.props.push({ type: 'ac', x: x + w * (0.25 + i * 0.45), y: h, z: z + d * 0.65 });
+      for (let i = 0; i < 1 + Math.floor(r() * 2); i++) CITY.props.push({ type: 'ac', x: x + w * (0.2 + r() * 0.6), y: topH, z: z + d * (0.55 + r() * 0.3) });
     }
     if (opts.neon) {
-      signMeshes.push({ text: opts.neon, color: opts.neonColor || '#ff3b88', x: x + w / 2, y: h * 0.4 + 2, z: z - 0.12, w: Math.min(w * 0.8, 9), h: 1.8 });
+      signMeshes.push({ text: opts.neon, color: opts.neonColor || '#ff3b88', x: cx, y: Math.min(bodyH * 0.45 + 2, bodyH - 2), z: z - 0.14, w: Math.min(w * 0.8, 9), h: 1.8 });
     }
-    if (opts.helipad) {
-      CITY.props.push({ type: 'helipad', x: x + w / 2, y: h + 0.32, z: z + d / 2, r: Math.min(w, d) * 0.3 });
-    }
+    if (opts.helipad) CITY.props.push({ type: 'helipad', x: cx, y: topH + 0.32, z: cz, r: Math.min(w, d) * 0.3 });
     return b;
   }
 
@@ -224,10 +318,16 @@ export function buildCity(scene, quality = 'alto') {
   group.add(new THREE.Mesh(mergeGeos(crosswalkParts), markMat));
   group.add(new THREE.Mesh(mergeGeos(roofParts), roofMat));
   group.add(new THREE.Mesh(mergeGeos(trimParts), trimMat));
+  const vColMat = (roughness, metalness = 0.05) => new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness, metalness });
+  if (corniceParts.length) group.add(new THREE.Mesh(mergeGeos(corniceParts), vColMat(0.82)));
+  if (pilasterParts.length) group.add(new THREE.Mesh(mergeGeos(pilasterParts), vColMat(0.78)));
+  if (podiumParts.length) group.add(new THREE.Mesh(mergeGeos(podiumParts), vColMat(0.7, 0.14)));
+  if (awningParts.length) group.add(new THREE.Mesh(mergeGeos(awningParts), vColMat(0.65)));
+  if (accentParts.length) group.add(new THREE.Mesh(mergeGeos(accentParts), vColMat(0.42, 0.35)));
 
   for (const st of facadeStyles) {
     const m = new THREE.Mesh(mergeGeos(styleParts[st]), new THREE.MeshStandardMaterial({
-      map: facadeTex[st], roughness: st === 'glass' ? 0.25 : 0.82, metalness: st === 'glass' ? 0.5 : 0.04
+      map: facadeTex[st], vertexColors: true, roughness: st === 'glass' ? 0.25 : 0.82, metalness: st === 'glass' ? 0.5 : 0.04
     }));
     m.castShadow = true;
     m.receiveShadow = true;

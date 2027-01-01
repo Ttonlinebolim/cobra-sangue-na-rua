@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { WEAPONS } from './models.js';
-import { CITY, buildCity, setupLighting, updateSun, collide } from './world.js';
+import { CITY, buildCity, setupLighting, updateSun, collide, inBuilding } from './world.js';
 import { CrowdSystem, VehicleSystem, createHero } from './actors.js';
 import { Combat } from './combat.js';
 import { getMissions, DIFFICULTY } from './missions.js';
@@ -36,8 +36,11 @@ class Game {
     this.inWheel = false;
     this.firing = false;
     this.camYaw = 0;
-    this.camPitch = 0.28;
-    this.camDist = 6.6;
+    this.camYawTarget = 0;
+    this.camPitch = 0.24;
+    this.camPitchTarget = 0.24;
+    this.camDist = 6.2;
+    this.camLook = new THREE.Vector3();
     this.keys = {};
     this.money = 0;
     this.wanted = 0;
@@ -112,7 +115,11 @@ class Game {
     const W = CITY.roadCenter(3), Z = CITY.roadCenter(6);
     this.player.x = W + 2; this.player.z = Z + 2;
     this.player.angle = 0; this.player.bodyAngle = 0;
-    this.camYaw = 0;
+    this.camYaw = 0; this.camYawTarget = 0;
+    this.camPitch = 0.24; this.camPitchTarget = 0.24;
+    this.camLook.set(this.player.x + 5, 1.74, this.player.z);
+    this.camera.position.set(this.player.x - 6, 3.6, this.player.z);
+    this.camera.lookAt(this.camLook);
   }
 
   rebuildQuality(q) {
@@ -190,8 +197,8 @@ class Game {
     this.renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
   }
   lookDelta(dx, dy) {
-    this.camYaw -= dx * 0.0045;
-    this.camPitch = Math.max(-0.1, Math.min(0.85, this.camPitch + dy * 0.0035));
+    this.camYawTarget -= dx * 0.0042;
+    this.camPitchTarget = Math.max(-0.06, Math.min(0.72, this.camPitchTarget + dy * 0.0032));
   }
   toggleMenu() {
     this.menuOpen = !this.menuOpen;
@@ -413,6 +420,9 @@ class Game {
 
   update(dt) {
     this.time += dt;
+    const camSmooth = 1 - Math.exp(-13 * dt);
+    this.camYaw += (((this.camYawTarget - this.camYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * camSmooth;
+    this.camPitch += (this.camPitchTarget - this.camPitch) * camSmooth;
     const p = this.player;
     const joy = this.ui.joy;
     let ix = (this.keys.KeyD || this.keys.ArrowRight ? 1 : 0) - (this.keys.KeyA || this.keys.ArrowLeft ? 1 : 0) + joy.dx;
@@ -430,7 +440,8 @@ class Game {
       if (Math.hypot(p2.x - (c.x + Math.cos(c.angle) * c.speed * dt), p2.z - (c.z + Math.sin(c.angle) * c.speed * dt)) > 0.1) c.speed *= -0.25;
       c.x = p2.x; c.z = p2.z;
       p.x = c.x; p.z = c.z; p.angle = c.angle; p.bodyAngle = c.angle;
-      this.camYaw += (c.angle - this.camYaw) * Math.min(1, dt * 2.5);
+      let yawDiff = ((c.angle - this.camYawTarget + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      this.camYawTarget += yawDiff * Math.min(1, dt * 2.2);
       if (Math.abs(c.speed) > 12) this.crowd.alert(c.x, c.z, 8);
     } else if (!p.dead && !this.inDialogue && !this.inWheel) {
       const fwdX = Math.cos(this.camYaw), fwdZ = Math.sin(this.camYaw);
@@ -439,10 +450,14 @@ class Game {
       const mz = fwdZ * (-iy) + rgtZ * ix;
       const mm = Math.hypot(mx, mz);
       const spd = (this.keys.ShiftLeft ? 7.2 : 5.1) * Math.min(1, mm);
+      this.actualMove = 0;
       if (mm > 0.02) {
+        const ox = p.x, oz = p.z;
         const pos = collide(p.x + mx / mm * spd * dt, p.z + mz / mm * spd * dt, 0.48);
         p.x = pos.x; p.z = pos.z;
-        p.walk += spd * dt * 2.4;
+        const moved = Math.hypot(p.x - ox, p.z - oz);
+        this.actualMove = Math.min(1, moved / Math.max(0.0001, spd * dt));
+        p.walk += moved * 2.0;
         if (!this.firing) {
           const want = Math.atan2(mz, mx);
           let diff = ((want - p.bodyAngle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
@@ -473,7 +488,7 @@ class Game {
       this.talkNPC.bodyAngle = Math.atan2(p.z - this.talkNPC.z, p.x - this.talkNPC.x);
       this.talkNPC.animate(dt, 0, 0);
     }
-    p.animate(dt, Math.min(1, mag), this.firing ? 1 : 0);
+    p.animate(dt, this.car ? 0 : (this.actualMove || 0), this.firing ? 1 : 0);
 
     this.crowd.update(dt);
     this.vehicles.update(dt, this.wanted, p);
@@ -567,19 +582,36 @@ class Game {
 
   updateCamera(dt) {
     const p = this.player;
-    const target = new THREE.Vector3(p.x, 1.5, p.z);
-    const dist = this.car ? 10.5 : this.camDist;
+    const fx = Math.cos(this.camYaw), fz = Math.sin(this.camYaw);
+    const rx = -fz, rz = fx;
+    const shoulder = this.car ? 0 : (this.firing ? 0.85 : 0.3);
+    const target = new THREE.Vector3(p.x + rx * shoulder, this.car ? 1.7 : 1.42, p.z + rz * shoulder);
+    const dist = this.car ? 10.2 : this.camDist;
     const horiz = Math.cos(this.camPitch) * dist;
     const desired = new THREE.Vector3(
-      target.x - Math.cos(this.camYaw) * horiz,
-      target.y + Math.sin(this.camPitch) * dist + 1.2,
-      target.z - Math.sin(this.camYaw) * horiz
+      target.x - fx * horiz,
+      Math.max(0.85, target.y + Math.sin(this.camPitch) * dist + 1.0),
+      target.z - fz * horiz
     );
-    const k = 1 - Math.exp(-9 * dt);
-    this.camera.position.lerp(desired, k);
-    const look = target.clone().add(new THREE.Vector3(Math.cos(this.camYaw) * 4, 0.4, Math.sin(this.camYaw) * 4));
-    this.camera.lookAt(look);
-    const sh = Math.max(this.combat.shake, 0);
+    const dir = desired.clone().sub(target);
+    const len = dir.length();
+    for (let s = 1; s <= 6; s++) {
+      const t = s / 6;
+      if (inBuilding(target.x + dir.x * t, target.z + dir.z * t)) {
+        desired.copy(target).addScaledVector(dir, Math.max(0.22, (s - 1) / 6));
+        desired.y = Math.max(0.85, desired.y);
+        break;
+      }
+    }
+    this.camera.position.lerp(desired, 1 - Math.exp(-10 * dt));
+    const look = new THREE.Vector3(target.x + fx * 5, target.y + (this.firing ? 0.15 : 0.32), target.z + fz * 5);
+    this.camLook.lerp(look, 1 - Math.exp(-14 * dt));
+    this.camera.lookAt(this.camLook);
+    const speed = this.car ? Math.abs(this.car.speed) : (this.keys.ShiftLeft && !this.car ? 6 : 0);
+    const targetFov = 44 + Math.min(8, speed * 0.3);
+    this.camera.fov += (targetFov - this.camera.fov) * (1 - Math.exp(-4 * dt));
+    this.camera.updateProjectionMatrix();
+    const sh = Math.min(0.32, this.combat.shake || 0);
     if (sh > 0.001) {
       this.camera.position.x += (Math.random() - 0.5) * sh;
       this.camera.position.y += (Math.random() - 0.5) * sh;

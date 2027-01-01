@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, cyl, sph, mergeGeos, buildHumanoid, buildLightHumanoid, buildWeaponModel, animateHumanoid, LOOKS, WEAPONS } from './models.js';
+import { box, cyl, sph, mergeGeos, faceYaw, buildHumanoid, buildLightHumanoid, buildWeaponModel, animateHumanoid, LOOKS, WEAPONS } from './models.js';
 import { CITY, collide, inBuilding, nearSidewalk } from './world.js';
 
 const DUMMY = new THREE.Object3D();
@@ -222,14 +222,15 @@ export class CrowdSystem {
   }
   writeMatrices(n, swing) {
     const i = n.idx;
-    const ca = Math.cos(n.angle), sa = Math.sin(n.angle);
+    const yaw = faceYaw(n.angle);
+    const ca = Math.cos(yaw), sa = Math.sin(yaw);
     const h = n.h;
     const dead = n.dead > 0;
     function set(key, lx, ly, lz, rx = 0, sx = 1, sy = 1, sz = 1, hide = false) {
       const wx = n.x + lx * ca + lz * sa;
       const wz = n.z - lx * sa + lz * ca;
       DUMMY.position.set(wx, ly * h, wz);
-      DUMMY.rotation.set(dead ? -Math.PI / 2 + rx : rx, n.angle, 0);
+      DUMMY.rotation.set(dead ? -Math.PI / 2 + rx : rx, yaw, 0);
       DUMMY.scale.set(hide ? 0 : sx * h, hide ? 0 : sy * h, hide ? 0 : sz * h);
       DUMMY.updateMatrix();
       this.parts[key].setMatrixAt(i, DUMMY.matrix);
@@ -253,7 +254,7 @@ export function createHero(scene, lookKey, detailed = true) {
   const actor = {
     root, model: root, x: 0, z: 0, angle: 0, bodyAngle: 0,
     hp: 100, maxHp: 100, armor: 0, dead: false, deadT: 0,
-    weapon: 'pistol', flash: 0, recoil: 0, hitFlash: 0, walk: 0,
+    weapon: 'pistol', flash: 0, recoil: 0, hitFlash: 0, walk: 0, idle: Math.random() * 6,
     weaponMesh: null, flashMesh: null, isBoss: false, name: null,
     setWeapon(key) {
       if (this.weaponMesh) { this.root.userData.weaponMount.remove(this.weaponMesh); this.weaponMesh = null; }
@@ -261,8 +262,7 @@ export function createHero(scene, lookKey, detailed = true) {
       this.weapon = key;
       if (WEAPONS[key] && !WEAPONS[key].melee) {
         const m = buildWeaponModel(key);
-        m.rotation.x = -Math.PI / 2;
-        m.position.set(0, 0, 0.08);
+        m.position.set(0, 0.02, 0.06);
         this.root.userData.weaponMount.add(m);
         this.weaponMesh = m;
         const f = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffdc78, transparent: true }));
@@ -275,7 +275,7 @@ export function createHero(scene, lookKey, detailed = true) {
     animate(dt, moveAmt, aimAmt) {
       const u = this.root.userData;
       this.root.position.set(this.x, 0, this.z);
-      this.root.rotation.y = this.bodyAngle;
+      this.root.rotation.y = faceYaw(this.bodyAngle);
       if (this.dead) {
         this.deadT += dt;
         u.body.rotation.x = Math.min(Math.PI / 2, this.deadT * 4);
@@ -285,7 +285,8 @@ export function createHero(scene, lookKey, detailed = true) {
       this.flash = Math.max(0, this.flash - dt);
       this.recoil = Math.max(0, this.recoil - dt * 4);
       this.hitFlash = Math.max(0, this.hitFlash - dt);
-      animateHumanoid(this.root, this.walk, moveAmt, aimAmt, this.recoil);
+      this.idle += dt;
+      animateHumanoid(this.root, this.walk, moveAmt, aimAmt, this.recoil, this.idle);
       if (this.flashMesh) {
         this.flashMesh.visible = this.flash > 0;
         this.flashMesh.scale.setScalar(0.7 + Math.random() * 0.7);
@@ -338,7 +339,7 @@ export class VehicleSystem {
       const c = this.cars[i];
       if (c.driver) {
         c.visual.position.set(c.x, 0, c.z);
-        c.visual.rotation.y = c.angle;
+        c.visual.rotation.y = faceYaw(c.angle);
         continue;
       }
       if (c.police && wanted > 0) {
@@ -376,7 +377,7 @@ export class VehicleSystem {
         }
       }
       c.visual.position.set(c.x, 0, c.z);
-      c.visual.rotation.y = c.angle;
+      c.visual.rotation.y = faceYaw(c.angle);
     }
   }
 }
