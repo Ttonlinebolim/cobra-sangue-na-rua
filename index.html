@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Cobra: Sangue na Rua</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0b0d12; color: #eee; font-family: system-ui, -apple-system, sans-serif; user-select: none; }
+  #game { position: fixed; inset: 0; display: block; touch-action: none; }
+
+  #hud {
+    position: fixed; top: 0; left: 0; right: 0; display: none; flex-direction: column;
+    gap: 4px; padding: calc(env(safe-area-inset-top) + 8px) 12px 8px;
+    background: linear-gradient(180deg, rgba(8,10,15,0.88), rgba(8,10,15,0.35) 78%, transparent);
+    pointer-events: none; z-index: 5;
+  }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  #missionTag { font-size: 10px; letter-spacing: 1.4px; color: #e5b84b; font-weight: 800; text-transform: uppercase; }
+  #stars { font-size: 15px; color: #ffd25a; letter-spacing: 1px; text-shadow: 0 0 8px rgba(255,190,60,0.5); }
+  #objective { font-size: 13px; font-weight: 700; color: #f2f2f0; text-shadow: 0 1px 3px #000; }
+  .meters { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+  .hpWrap { flex: 1; height: 12px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; overflow: hidden; }
+  #hpBar { height: 100%; width: 100%; background: linear-gradient(90deg, #c82836, #f05045); transition: width 0.12s; }
+  #hpText { font-size: 10px; font-weight: 800; color: #fff; min-width: 72px; }
+  #ammoText { font-size: 11px; font-weight: 800; color: #ffd25a; }
+  #weaponText { font-size: 10px; letter-spacing: 1px; color: #b8c2cc; font-weight: 700; }
+  #moneyText { font-size: 12px; font-weight: 800; color: #6de08c; }
+  #ammoBlock { text-align: right; min-width: 118px; }
+
+  #bossBar { display: none; position: fixed; top: calc(env(safe-area-inset-top) + 96px); left: 50%; transform: translateX(-50%); width: 60%; max-width: 260px; z-index: 6; text-align: center; pointer-events: none; }
+  #bossName { font-size: 10px; font-weight: 900; letter-spacing: 1.5px; color: #ff6a6a; margin-bottom: 3px; text-shadow: 0 1px 3px #000; }
+  #bossTrack { height: 7px; background: rgba(0,0,0,0.65); border: 1px solid rgba(255,90,90,0.4); border-radius: 4px; overflow: hidden; }
+  #bossFill { height: 100%; width: 100%; background: linear-gradient(90deg, #a81222, #ff4a52); }
+
+  #minimap { position: fixed; top: calc(env(safe-area-inset-top) + 92px); right: 12px; width: 88px; height: 88px; border: 2px solid rgba(229,184,75,0.55); border-radius: 8px; background: #14181e; z-index: 5; pointer-events: none; display: none; }
+
+  #topBtns { position: fixed; top: calc(env(safe-area-inset-top) + 8px); right: 12px; display: flex; gap: 6px; z-index: 8; }
+  #actions { position: fixed; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 172px); display: flex; flex-direction: column; gap: 8px; z-index: 8; }
+
+  .btn {
+    appearance: none; border: 1px solid rgba(255,255,255,0.25); background: rgba(18,21,28,0.82);
+    color: #eee; font-weight: 800; font-size: 11px; letter-spacing: 1px; padding: 0 12px;
+    height: 44px; min-width: 48px; border-radius: 8px; cursor: pointer; backdrop-filter: blur(6px);
+  }
+  .btn:active { transform: scale(0.94); background: rgba(60,66,80,0.9); }
+  .btn.small { height: 36px; font-size: 10px; padding: 0 10px; }
+  .btn.on { border-color: #e5b84b; color: #ffd25a; }
+  #actions .btn { width: 68px; height: 50px; }
+  .btn.primary {
+    width: 100%; height: 52px; font-size: 14px; letter-spacing: 1.5px;
+    background: linear-gradient(135deg, #b82232, #e04b38); border-color: #ff7a5c;
+    box-shadow: 0 6px 24px rgba(200,40,50,0.38); color: #fff;
+  }
+
+  #overlay {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 35%, rgba(28,22,30,0.8), rgba(6,8,12,0.96));
+    z-index: 20; padding: 20px; padding-top: env(safe-area-inset-top);
+  }
+  .menu { width: 100%; max-width: 420px; text-align: center; }
+  .badge { display: inline-block; font-size: 10px; font-weight: 900; letter-spacing: 2.4px; color: #e5b84b; border: 1px solid rgba(229,184,75,0.5); padding: 5px 12px; border-radius: 4px; margin-bottom: 14px; }
+  .badge.red { color: #ff6060; border-color: rgba(255,80,80,0.5); }
+  h1 { font-size: clamp(28px, 8vw, 40px); line-height: 1.05; margin: 0 0 10px; font-weight: 900; letter-spacing: -1px; text-shadow: 0 4px 24px rgba(220,40,50,0.45); }
+  h1 span { color: #e04040; }
+  h2 { font-size: clamp(24px, 7vw, 34px); margin: 0 0 6px; font-weight: 900; letter-spacing: -0.5px; }
+  .sub, .tag { font-size: 13px; color: #aab2bd; margin: 0 0 22px; line-height: 1.45; }
+  .reward { font-size: 12px; font-weight: 800; color: #6de08c; letter-spacing: 1px; margin-bottom: 20px; }
+  .menu .btn { margin-bottom: 10px; }
+  .gfxRow { margin-top: 4px; }
+  .hint { font-size: 11px; color: #7c8592; margin-top: 20px; line-height: 1.5; }
+  .stats { display: flex; gap: 10px; margin: 0 0 22px; }
+  .stats div { flex: 1; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 10px 4px; }
+  .stats span { display: block; font-size: 9px; letter-spacing: 1px; color: #9aa3ae; }
+  .stats b { display: block; font-size: 16px; color: #ffd25a; margin-top: 4px; }
+
+  .dialogue-box { width: 100%; max-width: 440px; display: flex; gap: 14px; align-items: flex-start; background: rgba(14,17,24,0.94); border: 1px solid rgba(229,184,75,0.4); border-radius: 12px; padding: 16px; box-shadow: 0 12px 40px rgba(0,0,0,0.6); }
+  .portrait { width: 86px; height: 86px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.16); flex: none; }
+  .dialogue-body { flex: 1; min-width: 0; }
+  .speaker { font-size: 12px; font-weight: 900; letter-spacing: 1.6px; color: #ffd25a; margin-bottom: 8px; }
+  .line { font-size: 14px; line-height: 1.5; color: #e8ebef; margin-bottom: 16px; min-height: 62px; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="row">
+    <div id="missionTag">MISSÃO 1</div>
+    <div id="stars">☆☆☆☆☆</div>
+  </div>
+  <div id="objective">OBJETIVO</div>
+  <div class="meters">
+    <div class="hpWrap"><div id="hpBar"></div></div>
+    <div id="hpText">100 HP</div>
+    <div id="moneyText">R$ 0</div>
+  </div>
+  <div class="row" style="margin-top:2px">
+    <div id="weaponText">PISTOLA 9MM</div>
+    <div id="ammoBlock"><span id="ammoText">12 / 12</span></div>
+  </div>
+</div>
+
+<div id="bossBar"><div id="bossName">CHEFE</div><div id="bossTrack"><div id="bossFill"></div></div></div>
+<canvas id="minimap" width="176" height="176"></canvas>
+
+<div id="topBtns">
+  <button class="btn small on" id="btnUltra">ULTRA</button>
+  <button class="btn small on" id="btnMute">SOM ON</button>
+</div>
+<div id="actions">
+  <button class="btn" id="btnWeapon">ARMA</button>
+  <button class="btn" id="btnReload">RECARREGAR</button>
+  <button class="btn" id="btnCar">CARRO</button>
+</div>
+
+<div id="overlay"></div>
+
+<script src="city.js"></script>
+<script src="audio.js"></script>
+<script src="entities.js"></script>
+<script src="missions.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
