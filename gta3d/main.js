@@ -3,6 +3,7 @@ import { WEAPONS } from './models.js';
 import { CITY, buildCity, setupLighting, updateSun, collide, inBuilding } from './world.js';
 import { CrowdSystem, VehicleSystem, createHero } from './actors.js';
 import { Combat } from './combat.js';
+import { FX } from './fx.js';
 import { getMissions, DIFFICULTY } from './missions.js';
 import { AUDIO } from './audio.js';
 import { UI } from './ui.js';
@@ -80,6 +81,10 @@ class Game {
 
     this.buildWorld();
     this.combat = new Combat(this.scene, this);
+    this.fx = new FX(this.scene);
+    this.dayTime = 0.35;
+    this.weather = 'clear';
+    this.weatherT = 0;
     this.ui = new UI(this);
     this.ui.syncOptions();
 
@@ -113,6 +118,7 @@ class Game {
     this.vehicles = new VehicleSystem(this.scene, q.traffic);
     this.enemies = [];
     this.combat = null;
+    this.fx = new FX(this.scene);
     this.scene.add(this.player.root);
     const W = CITY.roadCenter(3), Z = CITY.roadCenter(6);
     this.player.x = W + 2; this.player.z = Z + 2;
@@ -442,6 +448,10 @@ class Game {
     if (this.cover) { ix = 0; iy = 0; }
     const mag = Math.hypot(ix, iy);
     if (mag > 1) { ix /= mag; iy /= mag; }
+    // aceleração suave (menos 'deslize' robótico)
+    this._mvx = (this._mvx || 0) + (ix - (this._mvx || 0)) * Math.min(1, dt * 10);
+    this._mvy = (this._mvy || 0) + (iy - (this._mvy || 0)) * Math.min(1, dt * 10);
+    const smx = this._mvx, smy = this._mvy;
 
     if (this.car) {
       const c = this.car;
@@ -510,7 +520,36 @@ class Game {
     this.combat.update(dt, this.wanted);
 
     this.updateMissionFlow(dt);
-    updateSun(this.lights.sun, p.x, p.z);
+    // ciclo de dia/noite e clima
+    this.dayTime = (this.dayTime + dt * 0.005) % 1;
+    const t = this.dayTime;
+    const sunAngle = t * Math.PI * 2;
+    const sunY = Math.sin(sunAngle);
+    const sunX = Math.cos(sunAngle);
+    if (this.lights.sun) {
+      this.lights.sun.position.set(p.x + sunX * 120, Math.max(10, sunY * 150), p.z + 60);
+      this.lights.sun.intensity = sunY > 0 ? 1.2 * sunY + 0.2 : 0.05;
+      this.lights.sun.color.setHSL(0.1, 0.3, sunY > 0 ? 0.95 : 0.6);
+    }
+    if (this.lights.hemi) this.lights.hemi.intensity = sunY > 0 ? 0.45 + sunY * 0.35 : 0.08;
+    if (this.scene.background && this.scene.background.isColor) {
+      const day = new THREE.Color(0x7fb2e6), night = new THREE.Color(0x050913), dusk = new THREE.Color(0x8a4d3a);
+      const k = Math.max(0, sunY);
+      const col = night.clone().lerp(day, k);
+      if (sunY < 0.2 && sunY > -0.1) col.lerp(dusk, 0.4 * (1 - Math.abs(sunY - 0.05) / 0.15));
+      if (this.weather === 'rain') col.lerp(new THREE.Color(0x6b7785), 0.45);
+      if (this.weather === 'storm') col.lerp(new THREE.Color(0x3f4650), 0.65);
+      this.scene.background.copy(col);
+      if (this.scene.fog) this.scene.fog.color.copy(col);
+    }
+    this.weatherT -= dt;
+    if (this.weatherT <= 0) {
+      const pool = ['clear','clear','cloudy','rain','clear','storm'];
+      this.weather = pool[Math.floor(Math.random()*pool.length)];
+      this.weatherT = 45 + Math.random()*60;
+      this.notify('Clima: ' + (this.weather==='clear'?'céu limpo':this.weather==='cloudy'?'nublado':this.weather==='rain'?'chuva':'tempestade'));
+    }
+    if (this.fx) this.fx.update(dt, p, (this.weather==='rain'||this.weather==='storm')?'rain':'clear');
 
     if (this.beacon.visible && this.activeMarker) {
       const b = this.activeMarker;

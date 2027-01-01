@@ -114,10 +114,7 @@ export class Combat {
     const p = this.player;
     if (p.dead || this.game.inDialogue || this.game.inWheel) return;
     const W = WEAPONS[p.weapon];
-    if (!W || W.melee) {
-      AUDIO.click();
-      return;
-    }
+    if (!W || W.melee) { AUDIO.click(); return; }
     if (p.ammo <= 0) { AUDIO.click(); this.game.notify('Sem munição! Troque de arma (Q / roda de armas)'); return; }
     if (p.reloadT > 0) return;
     if (this.game.time - p.lastShot < W.rate) return;
@@ -128,16 +125,15 @@ export class Combat {
     this.shake = Math.min(0.35, this.shake + (W.dmg >= 25 ? 0.1 : 0.035));
     AUDIO.shot(p.weapon);
 
-    const ox = p.x + Math.cos(p.angle) * 0.55 + Math.cos(p.angle + Math.PI / 2) * 0.2;
-    const oz = p.z + Math.sin(p.angle) * 0.55 + Math.sin(p.angle + Math.PI / 2) * 0.2;
-    const oy = 1.35;
+    const muzzle = p.getMuzzleWorld(new THREE.Vector3());
+    const ox = muzzle.x, oy = muzzle.y, oz = muzzle.z;
 
     if (p.weapon === 'rpg') {
-      const rocket = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.6, 6), new THREE.MeshBasicMaterial({ color: 0x3a3a3a }));
-      rocket.rotation.z = Math.PI / 2;
+      const rocket = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.75, 7), new THREE.MeshStandardMaterial({ color: 0x4a4a4a, roughness: 0.45, metalness: 0.6 }));
       rocket.position.set(ox, oy, oz);
+      rocket.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dirX, 0, dirZ).normalize());
       this.scene.add(rocket);
-      this.rockets.push({ mesh: rocket, x: ox, y: oy, z: oz, dx: dirX, dy: 0.02, dz: dirZ, life: 3 });
+      this.rockets.push({ mesh: rocket, x: ox, y: oy, z: oz, dx: dirX, dz: dirZ, life: 4, speed: 34 });
       return;
     }
 
@@ -169,6 +165,9 @@ export class Combat {
       } else {
         tx += (Math.random() - 0.5) * 3; tz += (Math.random() - 0.5) * 3;
       }
+    } else {
+      const hitNPC = this.game.crowd.killNear(ox + dirX * 5, oz + dirZ * 5, 2.5);
+      if (hitNPC) this.game.addWanted(1);
     }
     this.tracer(ox, oy, oz, tx, ty, tz);
     this.game.crowd.alert(p.x, p.z, 18);
@@ -197,7 +196,8 @@ export class Combat {
     const aim = Math.atan2(this.player.z - a.z, this.player.x - a.x);
     const spread = (e.spread + dist * 0.002) / diff.enemyAcc;
     const shotA = aim + (Math.random() - 0.5) * spread * 2;
-    const ox = a.x + Math.cos(aim) * 0.5, oz = a.z + Math.sin(aim) * 0.5;
+    const muzzle = a.getMuzzleWorld(new THREE.Vector3());
+    const ox = muzzle.x, oz = muzzle.z;
     const hitChance = Math.max(0.14, (0.55 - dist * 0.006) * diff.enemyAcc);
     const hit = Math.random() < hitChance;
     const tx = hit ? this.player.x : ox + Math.cos(shotA) * Math.min(dist, 50) + (Math.random() - 0.5) * 4;
@@ -211,16 +211,23 @@ export class Combat {
 
   explode(x, z, radius = 7) {
     AUDIO.explosion();
-    this.shake = 0.65;
-    this.game.crowd.alert(x, z, 45);
+    this.shake = 0.75;
+    this.game.crowd.alert(x, z, 50);
+    if (this.game.fx && this.game.fx.burst) this.game.fx.burst(x, 1.0, z);
     for (const e of this.enemies) {
       if (e.actor.dead) continue;
       const d = Math.hypot(e.actor.x - x, e.actor.z - z);
-      if (d < radius) { e.actor.hp -= (1 - d / radius) * 140; if (e.actor.hp <= 0) this.killEnemy(e); }
+      if (d < radius) {
+        const k = 1 - d / radius;
+        e.actor.hp -= k * 150;
+        e.actor.x += ((e.actor.x - x) / (d || 1)) * k * 2.2;
+        e.actor.z += ((e.actor.z - z) / (d || 1)) * k * 2.2;
+        if (e.actor.hp <= 0) this.killEnemy(e);
+      }
     }
     const pd = Math.hypot(this.player.x - x, this.player.z - z);
     if (pd < radius) this.damagePlayer((1 - pd / radius) * 45);
-    for (let i = 0; i < 12; i++) this.game.crowd.decals.add(x + (Math.random() - 0.5) * 6, z + (Math.random() - 0.5) * 6, 0.7);
+    for (let i = 0; i < 14; i++) this.game.crowd.decals.add(x + (Math.random() - 0.5) * 6, z + (Math.random() - 0.5) * 6, 0.7);
   }
 
   update(dt, wanted) {
@@ -239,9 +246,18 @@ export class Combat {
     }
     for (let i = this.rockets.length - 1; i >= 0; i--) {
       const r = this.rockets[i];
-      r.x += r.dx * 34 * dt; r.z += r.dz * 34 * dt; r.life -= dt;
+      const step = (r.speed || 34) * dt;
+      const nx = r.x + r.dx * step;
+      const nz = r.z + r.dz * step;
+      const hitWall = lineBlocked(r.x, r.z, nx, nz);
+      let hitActor = null;
+      for (const e of this.enemies) {
+        if (e.actor.dead) continue;
+        if (Math.hypot(e.actor.x - nx, e.actor.z - nz) < 1.2) { hitActor = e; break; }
+      }
+      r.x = nx; r.z = nz; r.life -= dt;
       r.mesh.position.set(r.x, r.y, r.z);
-      if (r.life <= 0 || lineBlocked(r.x - r.dx, r.z - r.dz, r.x, r.z)) {
+      if (r.life <= 0 || hitWall || hitActor) {
         this.scene.remove(r.mesh);
         this.explode(r.x, r.z);
         this.rockets.splice(i, 1);

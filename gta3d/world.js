@@ -104,6 +104,19 @@ export function buildCity(scene, quality = 'alto') {
     const bodyH = h;
 
     const g = box(w, bodyH, d, cx, bodyH / 2, cz);
+  // janelas em relevo (profundidade) para leitura mais realista
+  if (style !== 'warehouse' && w > 12 && d > 12) {
+    const rows = Math.max(2, Math.floor(bodyH / 5.2));
+    const cols = Math.max(2, Math.floor(w / 5.2));
+    for (let rr = 1; rr < rows; rr++) {
+      const yy = rr * (bodyH / rows);
+      for (let cc = 1; cc < cols; cc++) {
+        const xx = x + cc * (w / cols);
+        pilasterParts.push({ geo: box(1.1, 0.9, 0.12, xx, yy, z - 0.08), col: 0x1b2b3a });
+        pilasterParts.push({ geo: box(1.1, 0.9, 0.12, xx, yy, z + d + 0.08), col: 0x1b2b3a });
+      }
+    }
+  }
     scaleBoxUV(g, w, bodyH, d);
     const uv = g.attributes.uv;
     const du = r() * 0.9, dv = r() * 0.9;

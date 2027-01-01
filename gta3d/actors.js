@@ -294,6 +294,20 @@ export function createHero(scene, lookKey, detailed = true) {
     },
     dispose() { scene.remove(this.root); }
   };
+  actor.muzzle = new THREE.Object3D();
+  actor.muzzle.position.set(0, 0.02, (WEAPONS.pistol.len || 0.4) + 0.12);
+  actor.root.userData.weaponMount.add(actor.muzzle);
+  actor.getMuzzleWorld = (out = new THREE.Vector3()) => {
+    actor.root.updateMatrixWorld(true);
+    return actor.muzzle.getWorldPosition(out);
+  };
+  const _setWeapon = actor.setWeapon.bind(actor);
+  actor.setWeapon = (key) => {
+    _setWeapon(key);
+    const W = WEAPONS[key] || { len: 0.4 };
+    actor.muzzle.position.set(0, 0.02, (W.len || 0.4) + 0.12);
+    if (actor.flashMesh) actor.flashMesh.position.copy(actor.muzzle.position);
+  };
   actor.setWeapon('pistol');
   return actor;
 }
