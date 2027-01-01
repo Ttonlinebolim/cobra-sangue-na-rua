@@ -14,6 +14,7 @@ export class UI {
     this.root = document.getElementById('ui');
     this.injectStyle();
     this.build();
+    this.syncZones();
     this.joy = { active: false, dx: 0, dy: 0, id: null };
     this.look = { active: false, id: null, lx: 0, ly: 0 };
     this.bindTouch();
@@ -23,7 +24,7 @@ export class UI {
     s.textContent = `
     .ui-layer{position:fixed;inset:0;pointer-events:none;font-family:'Segoe UI',system-ui,sans-serif;color:#f4f1ea;user-select:none;-webkit-user-select:none;z-index:10}
     .pe{pointer-events:auto}
-    .hud-tl{position:absolute;top:14px;left:14px;display:flex;flex-direction:column;gap:8px;max-width:52vw}
+    .hud-tl{position:absolute;top:14px;left:14px;display:flex;flex-direction:column;gap:8px;max-width:52vw;z-index:5}
     .mission-card{background:linear-gradient(135deg,rgba(12,15,20,.88),rgba(26,20,18,.82));border-left:3px solid #e05a2b;border-radius:8px;padding:10px 14px;box-shadow:0 8px 26px rgba(0,0,0,.45);backdrop-filter:blur(6px)}
     .mission-title{font-size:12px;letter-spacing:.14em;color:#f0884a;font-weight:800;text-transform:uppercase}
     .mission-obj{font-size:15px;font-weight:600;margin-top:3px;line-height:1.25}
@@ -32,19 +33,19 @@ export class UI {
     .pill{background:rgba(10,12,16,.78);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:5px 12px;font-size:13px;font-weight:700;backdrop-filter:blur(6px)}
     .money{color:#8ee08a}
     .stars{color:#ffd34a;letter-spacing:2px;font-size:15px}
-    .hud-bl{position:absolute;bottom:18px;left:18px;width:210px;display:flex;flex-direction:column;gap:6px}
+    .hud-bl{position:absolute;bottom:18px;left:18px;width:210px;display:flex;flex-direction:column;gap:6px;z-index:5}
     .bar-wrap{background:rgba(10,12,16,.72);border:1px solid rgba(255,255,255,.14);border-radius:8px;height:16px;overflow:hidden;position:relative}
     .bar-fill{height:100%;transition:width .12s linear}
     .bar-hp{background:linear-gradient(90deg,#c62828,#ef5350)}
     .bar-ar{background:linear-gradient(90deg,#1565c0,#42a5f5)}
     .bar-label{position:absolute;left:8px;top:0;font-size:10px;font-weight:800;line-height:16px;text-shadow:0 1px 2px #000;letter-spacing:.08em}
-    .hud-br{position:absolute;bottom:18px;right:18px;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+    .hud-br{position:absolute;bottom:18px;right:18px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;z-index:5}
     .weapon-box{background:rgba(10,12,16,.78);border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:8px 14px;text-align:right;backdrop-filter:blur(6px)}
     .weapon-name{font-size:12px;font-weight:800;letter-spacing:.1em;color:#f0884a}
     .ammo{font-size:22px;font-weight:900;font-variant-numeric:tabular-nums}
     .ammo small{font-size:12px;color:#a8a49c;font-weight:600}
     .btn-row{display:flex;gap:8px}
-    .btn{background:rgba(20,24,30,.82);border:1px solid rgba(255,255,255,.2);border-radius:10px;color:#fff;font-weight:800;font-size:12px;padding:10px 14px;cursor:pointer;backdrop-filter:blur(6px);letter-spacing:.05em;touch-action:manipulation}
+    .btn{background:rgba(20,24,30,.82);border:1px solid rgba(255,255,255,.2);border-radius:10px;color:#fff;font-weight:800;font-size:12px;padding:10px 14px;min-height:44px;cursor:pointer;backdrop-filter:blur(6px);letter-spacing:.05em;touch-action:manipulation}
     .btn:active{transform:scale(.95);background:rgba(224,90,43,.75)}
     .btn-accent{background:linear-gradient(135deg,#d94e24,#a83216);border-color:#ff8a5c}
     .btn-fire{width:76px;height:76px;border-radius:50%;font-size:14px;background:radial-gradient(circle at 35% 30%,#f06434,#a82d12);border:2px solid #ff9a6a;box-shadow:0 6px 20px rgba(0,0,0,.5)}
@@ -52,33 +53,33 @@ export class UI {
     .crosshair:before,.crosshair:after{content:'';position:absolute;background:#fff;box-shadow:0 0 3px #000}
     .crosshair:before{left:8px;top:0;width:2px;height:18px}
     .crosshair:after{top:8px;left:0;height:2px;width:18px}
-    .prompt{position:absolute;left:50%;bottom:130px;transform:translateX(-50%);text-align:center;display:none}
+    .prompt{position:absolute;left:50%;bottom:130px;transform:translateX(-50%);text-align:center;display:none;z-index:6}
     .prompt .btn{font-size:14px;padding:12px 22px;box-shadow:0 8px 30px rgba(0,0,0,.55)}
     .prompt-label{font-size:11px;letter-spacing:.1em;color:#ffd34a;font-weight:800;margin-bottom:6px;text-shadow:0 2px 4px #000}
     .toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);background:rgba(12,15,20,.9);border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:10px 20px;font-weight:800;font-size:14px;letter-spacing:.06em;opacity:0;transition:opacity .25s;white-space:nowrap}
-    .wheel{position:absolute;inset:0;background:rgba(4,6,10,.78);display:none;align-items:center;justify-content:center;backdrop-filter:blur(8px)}
+    .wheel{position:absolute;inset:0;background:rgba(4,6,10,.78);display:none;align-items:center;justify-content:center;backdrop-filter:blur(8px);z-index:7}
     .wheel-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:min(92vw,560px)}
-    .wslot{background:rgba(18,22,30,.92);border:2px solid rgba(255,255,255,.16);border-radius:12px;padding:12px 10px;cursor:pointer;text-align:center}
+    .wslot{background:rgba(18,22,30,.92);border:2px solid rgba(255,255,255,.16);border-radius:12px;padding:12px 10px;min-height:60px;cursor:pointer;text-align:center}
     .wslot.sel{border-color:#f0884a;background:rgba(60,32,20,.92);box-shadow:0 0 18px rgba(224,90,43,.45)}
     .wslot .wn{font-size:12px;font-weight:800;color:#f0884a;letter-spacing:.06em}
     .wslot .wa{font-size:13px;color:#c9c5bc;margin-top:4px}
-    .dialogue{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);width:min(92vw,680px);background:linear-gradient(135deg,rgba(10,13,18,.96),rgba(24,18,16,.94));border:2px solid rgba(224,90,43,.55);border-radius:12px;padding:16px 20px;display:none;box-shadow:0 14px 40px rgba(0,0,0,.65)}
+    .dialogue{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);width:min(92vw,680px);background:linear-gradient(135deg,rgba(10,13,18,.96),rgba(24,18,16,.94));border:2px solid rgba(224,90,43,.55);border-radius:12px;padding:16px 20px;display:none;box-shadow:0 14px 40px rgba(0,0,0,.65);z-index:7}
     .dlg-who{font-size:13px;font-weight:900;letter-spacing:.14em;color:#f0884a;text-transform:uppercase}
     .dlg-text{font-size:16px;line-height:1.45;margin:8px 0 12px}
-    .dlg-next{float:right}
-    .menu{position:absolute;inset:0;background:radial-gradient(circle at 50% 35%,rgba(30,20,18,.92),rgba(4,6,10,.97));display:flex;align-items:center;justify-content:center;flex-direction:column;gap:18px;text-align:center;padding:24px;overflow-y:auto}
+    .dlg-next{float:right;min-height:44px}
+    .menu{position:absolute;inset:0;background:radial-gradient(circle at 50% 35%,rgba(30,20,18,.92),rgba(4,6,10,.97));display:flex;align-items:center;justify-content:center;flex-direction:column;gap:18px;text-align:center;padding:24px;overflow-y:auto;z-index:8}
     .menu h1{font-size:clamp(28px,7vw,54px);font-weight:900;letter-spacing:.12em;margin:0;color:#f4f1ea;text-shadow:0 4px 24px rgba(224,90,43,.45)}
     .menu h1 span{color:#e05a2b}
     .menu p{max-width:460px;color:#b5b0a6;font-size:14px;line-height:1.5;margin:0}
     .menu-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
     .menu-row label{font-size:12px;color:#a8a49c;letter-spacing:.1em;font-weight:700}
-    .opt{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:8px 14px;color:#ddd;font-weight:700;font-size:13px;cursor:pointer}
+    .opt{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:8px 14px;min-height:44px;color:#ddd;font-weight:700;font-size:13px;cursor:pointer}
     .opt.on{background:#d94e24;border-color:#ff9a6a;color:#fff}
-    .minimap{position:absolute;top:14px;right:14px;width:132px;height:132px;border-radius:10px;border:2px solid rgba(255,255,255,.18);background:rgba(8,12,18,.82);overflow:hidden;box-shadow:0 6px 20px rgba(0,0,0,.45)}
-    .joy-zone{position:absolute;left:0;bottom:0;width:44vw;height:48vh;pointer-events:auto}
+    .minimap{position:absolute;top:14px;right:14px;width:132px;height:132px;border-radius:10px;border:2px solid rgba(255,255,255,.18);background:rgba(8,12,18,.82);overflow:hidden;box-shadow:0 6px 20px rgba(0,0,0,.45);z-index:5}
+    .joy-zone{position:absolute;left:0;bottom:0;width:44vw;height:48vh;pointer-events:auto;z-index:1;display:none}
     .joy-base{position:absolute;width:110px;height:110px;border-radius:50%;border:2px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);transform:translate(-50%,-50%);display:none}
     .joy-knob{position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;background:rgba(224,90,43,.8);border:2px solid #ffb088;transform:translate(-50%,-50%)}
-    .look-zone{position:absolute;right:0;top:0;width:56vw;height:70vh;pointer-events:auto}
+    .look-zone{position:absolute;right:0;top:0;width:56vw;height:70vh;pointer-events:auto;z-index:1;display:none}
     .damage-flash{position:absolute;inset:0;background:radial-gradient(circle,transparent 45%,rgba(190,10,20,.65));opacity:0;pointer-events:none;transition:opacity .1s}
     .hint{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);font-size:10px;color:#9a958c;letter-spacing:.06em}
     `;
@@ -182,6 +183,7 @@ export class UI {
     this.game.inWheel = show;
     this.el('wheel').style.display = show ? 'flex' : 'none';
     if (show) this.syncWheel();
+    this.syncZones();
   }
   syncWheel() {
     document.querySelectorAll('.wslot').forEach(b => {
@@ -195,6 +197,7 @@ export class UI {
     const jz = this.el('joyzone'), jb = this.el('joybase'), jk = this.el('joyknob');
     const lz = this.el('lookzone');
     jz.addEventListener('pointerdown', e => {
+      if (this.game.menuOpen || this.game.inWheel || this.game.inDialogue || this.el('dialogue').style.display === 'block') return;
       if (this.joy.active) return;
       this.joy.active = true; this.joy.id = e.pointerId;
       this.joy.cx = e.clientX; this.joy.cy = e.clientY;
@@ -220,6 +223,7 @@ export class UI {
     jz.addEventListener('pointerup', endJoy);
     jz.addEventListener('pointercancel', endJoy);
     lz.addEventListener('pointerdown', e => {
+      if (this.game.menuOpen || this.game.inWheel || this.game.inDialogue || this.el('dialogue').style.display === 'block') return;
       if (this.look.active) return;
       this.look.active = true; this.look.id = e.pointerId;
       this.look.lx = e.clientX; this.look.ly = e.clientY;
@@ -247,15 +251,18 @@ export class UI {
     d.style.display = 'block';
     this.el('dlgwho').textContent = line.who;
     this.el('dlgtext').textContent = line.text;
+    this.syncZones();
   }
-  hideDialogue() { this.el('dialogue').style.display = 'none'; }
+  hideDialogue() { this.el('dialogue').style.display = 'none'; this.syncZones(); }
   setMenu(show) {
     this.el('menu').style.display = show ? 'flex' : 'none';
-    this.joyZoneVisible(!show);
+    this.syncZones();
   }
-  joyZoneVisible(v) {
-    this.el('joyzone').style.display = v ? 'block' : 'none';
-    this.el('lookzone').style.display = v ? 'block' : 'none';
+  syncZones() {
+    const g = this.game;
+    const on = !g.menuOpen && !g.inWheel && !g.inDialogue && this.el('dialogue').style.display !== 'block';
+    this.el('joyzone').style.display = on ? 'block' : 'none';
+    this.el('lookzone').style.display = on ? 'block' : 'none';
   }
   syncOptions() {
     document.querySelectorAll('[data-q]').forEach(b => b.classList.toggle('on', b.dataset.q === this.game.quality));
