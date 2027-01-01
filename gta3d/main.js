@@ -35,6 +35,8 @@ class Game {
     this.inDialogue = false;
     this.inWheel = false;
     this.firing = false;
+    this.cover = false;
+    this.aimDown = false;
     this.camYaw = 0;
     this.camYawTarget = 0;
     this.camPitch = 0.24;
@@ -180,8 +182,14 @@ class Game {
     window.addEventListener('keydown', e => {
       this.keys[e.code] = true;
       if (e.code === 'KeyF') this.toggleCar();
-      if (e.code === 'KeyQ') { this.ui.toggleWheel(); }
+      if (e.code === 'KeyQ' && !this.menuOpen && !this.inWheel && !this.inDialogue) { this.cover = !this.cover; }
       if (e.code === 'Tab') { e.preventDefault(); this.ui.toggleWheel(); }
+      if (e.code === 'KeyR' && !this.menuOpen && !this.inWheel && !this.inDialogue) {
+        const p = this.player;
+        if (!this.car && p.ammo <= 0 && !WEAPONS[p.weapon].melee && p.reserve > 0) {
+          p.reloadT = WEAPONS[p.weapon].reload;
+        }
+      }
       if (e.code === 'Escape') { if (this.inWheel) this.ui.toggleWheel(false); else this.toggleMenu(); }
       if (e.code === 'KeyE' && this.promptAction) this.acceptPrompt();
       if (e.code === 'Space' && this.inDialogue) this.nextDialogue();
@@ -192,11 +200,15 @@ class Game {
     });
     window.addEventListener('keyup', e => { this.keys[e.code] = false; });
     this.renderer.domElement.addEventListener('pointerdown', e => {
-      if (e.button === 0 && !this.menuOpen && !this.inWheel && !this.inDialogue) this.firing = true;
+      if (this.menuOpen || this.inWheel || this.inDialogue) return;
+      if (e.button === 2) this.aimDown = true;
+      else if (e.button === 0) this.firing = true;
     });
+    window.addEventListener('pointerup', e => { if (e.button === 2) this.aimDown = false; });
     this.renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
   }
   lookDelta(dx, dy) {
+    if (this.aimDown) return;
     this.camYawTarget -= dx * 0.0042;
     this.camPitchTarget = Math.max(-0.06, Math.min(0.72, this.camPitchTarget + dy * 0.0032));
   }
@@ -427,6 +439,7 @@ class Game {
     const joy = this.ui.joy;
     let ix = (this.keys.KeyD || this.keys.ArrowRight ? 1 : 0) - (this.keys.KeyA || this.keys.ArrowLeft ? 1 : 0) + joy.dx;
     let iy = (this.keys.KeyS || this.keys.ArrowDown ? 1 : 0) - (this.keys.KeyW || this.keys.ArrowUp ? 1 : 0) + joy.dy;
+    if (this.cover) { ix = 0; iy = 0; }
     const mag = Math.hypot(ix, iy);
     if (mag > 1) { ix /= mag; iy /= mag; }
 
@@ -435,6 +448,7 @@ class Game {
       const throttle = -iy;
       const steer = ix;
       c.speed = Math.max(-8, Math.min(28, c.speed + throttle * 22 * dt - Math.sign(c.speed) * 3 * dt));
+      if (this.keys.Space) c.speed *= 0.9;
       c.angle += steer * (Math.abs(c.speed) > 1 ? 2.0 : 0) * dt * Math.sign(c.speed || 1);
       const p2 = collide(c.x + Math.cos(c.angle) * c.speed * dt, c.z + Math.sin(c.angle) * c.speed * dt, 1.3);
       if (Math.hypot(p2.x - (c.x + Math.cos(c.angle) * c.speed * dt), p2.z - (c.z + Math.sin(c.angle) * c.speed * dt)) > 0.1) c.speed *= -0.25;

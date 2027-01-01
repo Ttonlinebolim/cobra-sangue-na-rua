@@ -109,7 +109,7 @@ export class UI {
       <div class="hud-br">
         <div class="weapon-box"><div class="weapon-name" id="wname">PISTOLA 9mm</div><div class="ammo" id="ammo">12 <small>/ 96</small></div></div>
         <div class="btn-row">
-          <button class="btn pe" id="bwheel">RODA [Q]</button>
+          <button class="btn pe" id="bwheel">RODA [TAB]</button>
           <button class="btn pe" id="bcar">CARRO [F]</button>
           <button class="btn btn-fire pe" id="bfire">ATIRAR</button>
         </div>
@@ -143,7 +143,7 @@ export class UI {
           <button class="btn" id="bfull">TELA CHEIA</button>
           <button class="btn" id="baudio">SOM: ON</button>
         </div>
-        <p style="font-size:12px">WASD / analógico esquerdo: mover • arrastar direita: câmera • clique ou ATIRAR: atirar • F: entrar/sair do carro • Q: roda de armas • ESC: menu</p>
+        <p style="font-size:12px">WASD / analógico esquerdo: mover • arrastar direita: câmera • clique ou ATIRAR: atirar • F: entrar/sair do carro • Q: cobrir • Tab: roda de armas • R: recarregar • ESC: menu</p>
       </div>
       <div class="joy-zone" id="joyzone"><div class="joy-base" id="joybase"><div class="joy-knob" id="joyknob"></div></div></div>
       <div class="look-zone" id="lookzone"></div>
