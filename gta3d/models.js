@@ -238,11 +238,11 @@ export function buildHumanoid(lookKey = 'civ', detailed = true) {
   root.scale.setScalar(scale);
 
   const skin = mat(L.skin, 0.82);
-  const jacket = mat(L.jacket, 0.62);
-  const pants = mat(L.pants, 0.85);
+  const jacket = mat(0x8a8f98, 0.62);
+  const pants = mat(0x1f3a5f, 0.85);
   const hair = mat(L.hair, 0.85);
   const accent = mat(L.accent, 0.35, 0.5);
-  const shoe = mat(0x1a1a1d, 0.7);
+  const shoe = mat(0xf0f0f0, 0.7);
   const dark = mat(0x14161a, 0.3, 0.4);
 
   const body = new THREE.Group();
@@ -255,6 +255,15 @@ export function buildHumanoid(lookKey = 'civ', detailed = true) {
   const torso = new THREE.Mesh(box(0.44, 0.56, 0.26, 0, 0.34, 0), jacket);
   torso.castShadow = true;
   body.add(torso);
+  const hood = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), jacket);
+  hood.position.set(0, 0.02, -0.03);
+  hood.scale.set(1, 1.25, 1);
+  body.add(hood);
+  const cordMat = mat(0x4a4f57, 0.8);
+  for (const sx of [-1, 1]) {
+    const cord = new THREE.Mesh(cyl(0.008, 0.008, 0.18, 6, sx * 0.06, 0.0, -0.1), cordMat);
+    body.add(cord);
+  }
 
   if (detailed) {
     const shirt = new THREE.Mesh(box(0.16, 0.46, 0.275, 0, 0.35, 0.005), mat(0xe6e2d8, 0.8));
@@ -349,6 +358,12 @@ export function buildHumanoid(lookKey = 'civ', detailed = true) {
   const handL = new THREE.Mesh(sph(0.055, 0, -0.27, 0), skin);
   const handR = new THREE.Mesh(sph(0.055, 0, -0.27, 0), skin);
   foreL.add(handL); foreR.add(handR);
+  for (const f of [handL, handR]) {
+    for (let i = -1; i <= 1; i++) {
+      const finger = new THREE.Mesh(sph(0.012, i * 0.03, -0.27 - 0.02, 0), skin);
+      f.add(finger);
+    }
+  }
   body.add(armL, armR);
 
   const legL = limb(0.16, 0.42, 0.17, pants, -0.115, -0.04, 0);
@@ -469,8 +484,8 @@ export function buildLightHumanoid(lookKey = 'lobo') {
   body.position.y = 0.92;
   root.add(body);
   const skin = mat(L.skin, 0.82);
-  const jacket = mat(L.jacket, 0.65);
-  const pants = mat(L.pants, 0.85);
+  const jacket = mat(0x8a8f98, 0.65);
+  const pants = mat(0x1f3a5f, 0.85);
   const hair = mat(L.hair, 0.85);
   const torso = new THREE.Mesh(box(0.44, 0.76, 0.26, 0, 0.18, 0), jacket);
   torso.castShadow = true;
